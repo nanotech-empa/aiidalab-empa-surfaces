@@ -1,4 +1,3 @@
-
 """IR spectrum and frequency axis for a CP2K Molden result."""
 
 import numpy as np
@@ -8,7 +7,11 @@ def ir_spectrum(frequencies, intensities, fwhm=5.0):
     """Return the wavenumber axis and the legacy squared-weight Lorentzian sum."""
     frequencies = np.asarray(frequencies, dtype=float)
     intensities = np.asarray(intensities, dtype=float)
-    if frequencies.ndim != 1 or not frequencies.size or intensities.shape != frequencies.shape:
+    if (
+        frequencies.ndim != 1
+        or not frequencies.size
+        or intensities.shape != frequencies.shape
+    ):
         raise ValueError("Expected one IR intensity for each vibrational mode.")
     if not np.all(np.isfinite(frequencies)) or not np.all(np.isfinite(intensities)):
         raise ValueError("The frequencies and IR intensities must be finite.")
@@ -23,5 +26,7 @@ def ir_spectrum(frequencies, intensities, fwhm=5.0):
     spectrum = np.zeros_like(axis)
     halfwidth = fwhm / 2
     for frequency, weight in zip(frequencies, intensities**2):
-        spectrum += weight * halfwidth / (np.pi * ((axis - frequency) ** 2 + halfwidth**2))
+        spectrum += (
+            weight * halfwidth / (np.pi * ((axis - frequency) ** 2 + halfwidth**2))
+        )
     return axis, spectrum
