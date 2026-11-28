@@ -12,6 +12,7 @@ from aiida_nanotech_empa.workflows.cp2k.fragment_separation import (
     Cp2kFragmentSeparationWorkChain,
 )
 from surfaces_tools.utils.atom_indices import string_range_to_list
+from surfaces_tools.widgets.adsorption_fragments import AdsorptionFragmentList
 
 pytest_plugins = ["aiida.tools.pytest_fixtures"]
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,6 +67,12 @@ def test_real_gui_controls_and_builder_forwarding(source_inputs):
     assert (
         env["serial_execution"].value is False and env["max_cp2k_attempts"].value == 5
     )
+    editor = AdsorptionFragmentList()
+    editor.set_structure_size(6)
+    for name, sites in [("water_a", "1 3..4"), ("water_b", "2 5..6")]:
+        editor.new_fragment_name.value = name
+        editor.selection_string = sites
+        editor.add_new_fragment_button.click()
     env.update(
         computational_resources=NS(value=source_inputs["code"].uuid),
         cubehandler_code=NS(value=source_inputs["cubehandler_code"].uuid),
@@ -76,26 +83,7 @@ def test_real_gui_controls_and_builder_forwarding(source_inputs):
         input_details=NS(
             electrostatics=NS(return_dict=lambda: {"dft_params": {"periodic": "XYZ"}})
         ),
-        fragment_list=NS(
-            fragments=[
-                NS(
-                    name=NS(value=name),
-                    indices=NS(value=indices),
-                    charge=NS(value=0),
-                    resources=NS(
-                        walltime_seconds=600,
-                        nodes=1,
-                        tasks_per_node=2,
-                        threads_per_task=1,
-                    ),
-                )
-                for name, indices in [
-                    ("all", "1..6"),
-                    ("water_a", "1..3"),
-                    ("water_b", "4..6"),
-                ]
-            ]
-        ),
+        fragment_list=editor,
     )
     env["skip_wfn_restart_search"].value = True
     normal = env["get_builder"]()
@@ -109,3 +97,28 @@ def test_real_gui_controls_and_builder_forwarding(source_inputs):
         serial.options == normal.options
         and serial.structure.uuid == normal.structure.uuid
     )
+    assert serial.fragments["water_a"].get_list() == [0, 2, 3]
+    assert serial.fragments["water_b"].get_list() == [1, 4, 5]
+    assert (
+        Cp2kFragmentSeparationWorkChain.spec().inputs.validate(
+            serial._inputs(prune=True)
+        )
+        is None
+    )
+    second = editor.fragments[-1]
+    for field, bad, good, error in [
+        (second.indices, "1..2 5..6", "2 5..6", "Atom 1 belongs to both"),
+        (second.indices, "2 5", "2 5..6", "missing from the physical fragments: 6"),
+        (second.charge, 1, 0, "sum to +1"),
+        (second.name, "water_a", "water_b", "used twice"),
+    ]:
+        field.value = bad
+        assert error in editor.validation_error
+        with pytest.raises(ValueError) as caught:
+            env["get_builder"]()
+        assert error in str(caught.value)
+        field.value = good
+        assert editor.validation_error == ""
+    editor.delete_fragment(second)
+    assert "missing from the physical fragments" in editor.validation_error
+    editor.close()
