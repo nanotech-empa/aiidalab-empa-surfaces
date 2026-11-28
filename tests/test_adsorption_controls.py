@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace as NS
 import ipywidgets as ipw
+import aiidalab_widgets_base as awb
 import pytest
 from aiida import orm
 from ase.build import molecule
@@ -46,6 +47,7 @@ def test_real_gui_controls_and_builder_forwarding(source_inputs):
     nb = json.loads((ROOT / "submit_adsorption_energy.ipynb").read_text())
     env = {
         "ipw": ipw,
+        "awb": awb,
         "orm": orm,
         "Cp2kFragmentSeparationWorkChain": Cp2kFragmentSeparationWorkChain,
         "string_range_to_list": string_range_to_list,
@@ -85,6 +87,15 @@ def test_real_gui_controls_and_builder_forwarding(source_inputs):
         ),
         fragment_list=editor,
     )
+    # Execute the notebook cell that constructs and binds the actual Submit button.
+    submit_cell = next(
+        "".join(cell["source"])
+        for cell in nb["cells"]
+        if "btn_submit_ads = awb.SubmitButtonWidget(" in "".join(cell["source"])
+    )
+    exec(submit_cell, env)
+    submit = env["btn_submit_ads"].btn_submit
+    assert not submit.disabled
     env["skip_wfn_restart_search"].value = True
     normal = env["get_builder"]()
     assert normal.serial_execution.value is False and normal.max_iterations.value == 5
@@ -113,12 +124,15 @@ def test_real_gui_controls_and_builder_forwarding(source_inputs):
         (second.name, "water_a", "water_b", "used twice"),
     ]:
         field.value = bad
-        assert error in editor.validation_error
+        assert submit.disabled and error in editor.validation_error
         with pytest.raises(ValueError) as caught:
             env["get_builder"]()
         assert error in str(caught.value)
         field.value = good
-        assert editor.validation_error == ""
+        assert not submit.disabled and editor.validation_error == ""
     editor.delete_fragment(second)
-    assert "missing from the physical fragments" in editor.validation_error
+    assert (
+        submit.disabled
+        and "missing from the physical fragments" in editor.validation_error
+    )
     editor.close()
