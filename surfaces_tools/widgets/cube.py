@@ -255,6 +255,7 @@ class HandleCubeFiles(ipw.VBox):
         self.retrieved_uuid = None
         self._cube_cache = {}
         self._reviewed_render = None
+        self._saved_camera_review = None
         self._model = None
         self._shared_viewer = None
         self._view_observers = []
@@ -311,6 +312,7 @@ class HandleCubeFiles(ipw.VBox):
         return self._shared_viewer.slice2d if self._shared_viewer is not None else None
 
     def _invalidate_render(self, _=None):
+        self._saved_camera_review = None
         self._reviewed_render = None
         self.render_submit.disabled = True
         self.render_review.value = ""
@@ -345,25 +347,38 @@ class HandleCubeFiles(ipw.VBox):
         if self._shared_viewer is not None:
             visit(self._shared_viewer)
 
-    def _reviewed_camera_matches(self, orientation):
+    @staticmethod
+    def _camera_matches(plan, orientation):
         # NGL recomposes the matrix when a saved camera is restored in the browser.
         # Compare to the reviewed snapshot so successive small movements cannot drift.
         return (
-            self._reviewed_render is not None
+            plan is not None
             and np.shape(orientation) == (16,)
             and np.allclose(
                 orientation,
-                self._reviewed_render["settings"]["orientation"],
+                plan["settings"]["orientation"],
                 atol=1e-10,
                 rtol=0,
             )
         )
 
     def _view_changed(self, change):
-        if change["name"] == "_camera_orientation" and self._reviewed_camera_matches(
-            change["new"]
-        ):
-            return
+        if change["name"] == "_camera_orientation":
+            if self._camera_matches(self._reviewed_render, change["new"]):
+                return
+            if self._saved_camera_review is not None:
+                # Restoring a named view queues NGL commands. An older frame can
+                # arrive before the browser reports the requested camera.
+                if self._camera_matches(self._saved_camera_review, change["new"]):
+                    self._display_review(self._saved_camera_review)
+                else:
+                    self._reviewed_render = None
+                    self.render_submit.disabled = True
+                    self.render_review.value = (
+                        "<p>The camera differs from the selected view. "
+                        "Restore it or review the current view to render.</p>"
+                    )
+                return
         self._invalidate_render()
         if change["name"] == "children":
             self._bind_view_observers()
@@ -504,6 +519,9 @@ class HandleCubeFiles(ipw.VBox):
                 f"<p style='color:#a02020'>{escape(str(exc))}</p>"
             )
             return
+        self._display_review(plan)
+
+    def _display_review(self, plan):
         self._reviewed_render = plan
         source = plan["source"]
         self.render_review.value = (
@@ -517,12 +535,13 @@ class HandleCubeFiles(ipw.VBox):
 
     def _submit_render(self, _=None):
         self.render_submit.disabled = True
+        self._saved_camera_review = None
         try:
             plan = self._reviewed_render
             if plan is None:
                 raise ValueError("Review the current render before submitting.")
             settings = self._shared_viewer.render_settings()
-            if self._reviewed_camera_matches(settings["orientation"]):
+            if self._camera_matches(plan, settings["orientation"]):
                 settings["orientation"] = plan["settings"]["orientation"]
             if (
                 plan["source"]["helper_uuid"] != self._helper_uuid
@@ -580,6 +599,7 @@ class HandleCubeFiles(ipw.VBox):
             raise ValueError("Select one saved view. Local renders run one at a time.")
         self._load_view(identifiers[0])
         self._review_render(self._shared_viewer.render_settings())
+        self._saved_camera_review = self._reviewed_render
 
     def close(self):
         if hasattr(self, "_view_observers"):

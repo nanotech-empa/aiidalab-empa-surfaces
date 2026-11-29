@@ -597,6 +597,8 @@ def test_saved_camera_frontend_echo_keeps_exact_reviewed_builder(widget, monkeyp
     plan = widget._reviewed_render
     assert plan is not None
     echo = list(plan["settings"]["orientation"])
+    viewer.viewer3d.viewer._camera_orientation = CAMERA  # Frame from before restore.
+    assert widget._reviewed_render is None and widget.render_submit.disabled
     echo[12] += 5.3e-13  # NGL reports the restored matrix through widget comms.
     viewer.viewer3d.viewer._camera_orientation = echo
     assert widget._reviewed_render is plan and not widget.render_submit.disabled
@@ -613,6 +615,10 @@ def test_saved_camera_frontend_echo_keeps_exact_reviewed_builder(widget, monkeyp
     assert submitted == [plan]
     assert submitted[0]["settings"]["orientation"] != echo
     widget._review_saved_view([record["id"]])
-    echo[12] += 0.001
+    moved = echo.copy()
+    moved[12] += 0.001
+    viewer.viewer3d.viewer._camera_orientation = moved
+    assert widget._reviewed_render is None and widget.render_submit.disabled
+    viewer.opacity.value = 0.3
     viewer.viewer3d.viewer._camera_orientation = echo
     assert widget._reviewed_render is None and widget.render_submit.disabled
