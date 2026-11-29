@@ -590,6 +590,9 @@ def test_saved_camera_frontend_echo_keeps_exact_reviewed_builder(widget, monkeyp
     viewer.viewer3d.viewer._camera_orientation = orientation
     widget._save_view("Oblique charge section")
     record = widget._list_views()[0]
+    monkeypatch.setattr(
+        viewer, "set_cube", lambda *_: pytest.fail("Reloaded the current cube")
+    )
     widget._review_saved_view([record["id"]])
     plan = widget._reviewed_render
     assert plan is not None

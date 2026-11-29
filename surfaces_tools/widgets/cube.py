@@ -567,8 +567,9 @@ class HandleCubeFiles(ipw.VBox):
         record = cube_render.saved_view(self._helper_uuid, identifier)
         if record["helper_uuid"] != self._helper_uuid:
             raise ValueError("The saved view belongs to another cube result.")
+        # A changed selection already loads the cube. Reloading the current one
+        # would send an asynchronous auto-centre just before the saved camera.
         self.cube_selector.value = record["cube_name"]
-        self.show_selected_cube()
         self._shared_viewer.apply_view_settings(record["visualization"])
 
     def _remove_view(self, identifier):
