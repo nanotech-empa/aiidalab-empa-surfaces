@@ -75,6 +75,7 @@ def test_hidden_diagonalizer_choice_does_not_enable_a_diagonalization(
 
 @pytest.fixture
 def scf_notebook(aiida_profile, aiida_localhost):
+    initial_figures = set(plt.get_fignums())
     codes = {
         name: orm.InstalledCode(
             computer=aiida_localhost,
@@ -126,6 +127,8 @@ def scf_notebook(aiida_profile, aiida_localhost):
             ]
             exec(compile(tree, str(notebook_path), "exec"), namespace)
     yield namespace
+    for number in set(plt.get_fignums()) - initial_figures:
+        plt.close(number)
     # Release the widgets created by this notebook cell, including hidden controls.
     for value in namespace.values():
         if isinstance(value, ipw.Widget):
