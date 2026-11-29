@@ -581,3 +581,35 @@ def test_partial_native_boundary_is_explicitly_unavailable_in_real_viewer(retain
         )
     finally:
         viewer.close()
+
+
+def test_saved_camera_frontend_echo_keeps_exact_reviewed_builder(widget, monkeypatch):
+    orientation = CAMERA.copy()
+    orientation[12] = -5.7634999752045
+    viewer = widget._shared_viewer
+    viewer.viewer3d.viewer._camera_orientation = orientation
+    widget._save_view("Oblique charge section")
+    record = widget._list_views()[0]
+    widget._review_saved_view([record["id"]])
+    plan = widget._reviewed_render
+    assert plan is not None
+    echo = list(plan["settings"]["orientation"])
+    echo[12] += 5.3e-13  # NGL reports the restored matrix through widget comms.
+    viewer.viewer3d.viewer._camera_orientation = echo
+    assert widget._reviewed_render is plan and not widget.render_submit.disabled
+    assert "Full-grid render: ChargeDiff.cube" in widget.render_review.value
+
+    submitted = []
+
+    def capture(reviewed):
+        submitted.append(reviewed)
+        return {"uuid": "test", "reused": False}
+
+    monkeypatch.setattr(cube_render, "submit_reviewed_render", capture)
+    widget.render_submit.click()
+    assert submitted == [plan]
+    assert submitted[0]["settings"]["orientation"] != echo
+    widget._review_saved_view([record["id"]])
+    echo[12] += 0.001
+    viewer.viewer3d.viewer._camera_orientation = echo
+    assert widget._reviewed_render is None and widget.render_submit.disabled

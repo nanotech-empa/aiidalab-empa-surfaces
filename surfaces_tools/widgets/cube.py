@@ -345,7 +345,25 @@ class HandleCubeFiles(ipw.VBox):
         if self._shared_viewer is not None:
             visit(self._shared_viewer)
 
+    def _reviewed_camera_matches(self, orientation):
+        # NGL recomposes the matrix when a saved camera is restored in the browser.
+        # Compare to the reviewed snapshot so successive small movements cannot drift.
+        return (
+            self._reviewed_render is not None
+            and np.shape(orientation) == (16,)
+            and np.allclose(
+                orientation,
+                self._reviewed_render["settings"]["orientation"],
+                atol=1e-10,
+                rtol=0,
+            )
+        )
+
     def _view_changed(self, change):
+        if change["name"] == "_camera_orientation" and self._reviewed_camera_matches(
+            change["new"]
+        ):
+            return
         self._invalidate_render()
         if change["name"] == "children":
             self._bind_view_observers()
@@ -489,7 +507,7 @@ class HandleCubeFiles(ipw.VBox):
         self._reviewed_render = plan
         source = plan["source"]
         self.render_review.value = (
-            f"<p>Full-grid render: {escape(source['cube_name'])}, "
+            f"<p>Full-grid render: {escape(source['relative_path'])}, "
             f"{escape(str(source['full_shape']))}. Effective "
             f"{source['model']['dimension']}D {source['model']['periodic']}. "
             "One local CPU process, one thread, 600 seconds. "
@@ -503,13 +521,16 @@ class HandleCubeFiles(ipw.VBox):
             plan = self._reviewed_render
             if plan is None:
                 raise ValueError("Review the current render before submitting.")
+            settings = self._shared_viewer.render_settings()
+            if self._reviewed_camera_matches(settings["orientation"]):
+                settings["orientation"] = plan["settings"]["orientation"]
             if (
                 plan["source"]["helper_uuid"] != self._helper_uuid
                 or plan["source"]["cube_name"] != self.cube_selector.value
                 or plan["code_uuid"] != self.cubehandler_code_widget.value
                 or plan["settings"]
                 != cube_render.validate_settings(
-                    self._shared_viewer.render_settings(),
+                    settings,
                     periodic=self._model["periodic"] == "XYZ",
                 )
             ):
