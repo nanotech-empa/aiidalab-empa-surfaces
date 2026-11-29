@@ -372,6 +372,12 @@ class HandleCubeFiles(ipw.VBox):
                 if self._camera_matches(self._saved_camera_review, change["new"]):
                     self._display_review(self._saved_camera_review)
                 else:
+                    if self._reviewed_render is not None:
+                        # Ask the displayed stage for its actual matrix after the
+                        # stale widget message, without moving the camera.
+                        self._viewer.viewer._remote_call(
+                            "serialize_camera_orientation", target="Widget"
+                        )
                     self._reviewed_render = None
                     self.render_submit.disabled = True
                     self.render_review.value = (

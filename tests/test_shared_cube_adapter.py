@@ -597,7 +597,12 @@ def test_saved_camera_frontend_echo_keeps_exact_reviewed_builder(widget, monkeyp
     plan = widget._reviewed_render
     assert plan is not None
     echo = list(plan["settings"]["orientation"])
+    from unittest.mock import Mock
+
+    sync_camera = Mock()
+    monkeypatch.setattr(viewer.viewer3d.viewer, "_remote_call", sync_camera)
     viewer.viewer3d.viewer._camera_orientation = CAMERA  # Frame from before restore.
+    sync_camera.assert_called_once_with("serialize_camera_orientation", target="Widget")
     assert widget._reviewed_render is None and widget.render_submit.disabled
     echo[12] += 5.3e-13  # NGL reports the restored matrix through widget comms.
     viewer.viewer3d.viewer._camera_orientation = echo
