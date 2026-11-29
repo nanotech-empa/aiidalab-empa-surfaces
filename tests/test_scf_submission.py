@@ -460,3 +460,24 @@ def test_default_functionals_match_the_merged_backend(scf_notebook):
         == settings.admm_purification_method.value
         == "NONE"
     )
+
+
+def test_vector_edit_and_invalid_recheck_clear_unfolding_plots_immediately(
+    scf_notebook, monkeypatch
+):
+    ui = scf_notebook
+    ui["compute_unfolding"].value = True
+    ui["unfolding_a1"].value = "2 0 0"
+    ui["unfolding_primitive_basis_atoms"].value = "1 2"
+    ui["unfolding_check_button"].click()
+    assert "det(M)" in ui["unfolding_preview"].value
+    waits = []
+    monkeypatch.setattr(
+        ui["unfolding_kmap_output"], "clear_output", lambda wait=False: waits.append(wait)
+    )
+    ui["unfolding_a1"].value = "invalid"
+    assert "inputs changed" in ui["unfolding_preview"].value
+    assert waits == [False]
+    ui["unfolding_check_button"].click()
+    assert "Cannot preview unfolding vectors" in ui["unfolding_preview"].value
+    assert waits == [False, False]
