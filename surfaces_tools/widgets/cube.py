@@ -56,13 +56,6 @@ def _normalize_orientation(camera_orientation):
     return orientation
 
 
-def _normalize_isovalue_pairs(children):
-    return [
-        [float(child.children[0].value), _normalize_color(child.children[1].value)]
-        for child in children
-    ]
-
-
 def _format_iso_option(isovalue, color):
     return f"{float(isovalue):.16g}:{_normalize_color(color)}"
 
