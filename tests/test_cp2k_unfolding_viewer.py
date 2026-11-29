@@ -1,7 +1,9 @@
 """Run the standalone notebook on a retrieved one- or two-spin dataset."""
 
+import base64
 import io
 import json
+from html.parser import HTMLParser
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -80,6 +82,23 @@ def test_standalone_unfolding_viewer(
                 line for line in cell["source"] if not line.lstrip().startswith("%")
             )
             exec(compile(source, str(path), "exec"), namespace)
+        class DownloadLinks(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                if tag == "a":
+                    attributes = dict(attrs)
+                    prefix, payload = attributes["href"].split(",", 1)
+                    assert prefix == "data:application/octet-stream;base64"
+                    files[attributes["download"]] = base64.b64decode(payload, validate=True)
+
+        files = {}
+        assert not namespace["archive_links"].value
+        namespace["prepare_archives"].click()
+        DownloadLinks().feed(namespace["archive_links"].value)
+        expected = {"unfolding_bands.npz": stream.getvalue()}
+        if projections:
+            expected["unfolding_projections.npz"] = projection_stream.getvalue()
+        assert files == expected
+
         axes = figures[-1].axes
         assert len(axes) == spins
         for spin, axis in enumerate(axes):
