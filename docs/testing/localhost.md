@@ -360,8 +360,11 @@ agreed geometry preparation. **Submits:** no native jobs.
    mandatory [C01 charge-density-difference coverage](extended-local.md#c01--adsorption-charge-density-difference-cube-and-gui). In **Advanced settings**, leave **WFN restart folder:** empty
    and enable **Skip automatic WFN restart search** for this fresh control.
 6. In disposable draft fields inspect duplicate fragment names, overlapping
-   indices, missing atoms and an out-of-range index; restore the valid partition.
-   Record absent validation. Do not press Submit while any invalid state exists.
+   indices, missing atoms, an out-of-range index and an unbalanced charge.
+   Each invalid draft should show its cause and disable **Submit**. Correct the
+   field and verify that **Submit** is enabled again. Indices in messages are
+   one-based. The **all** row always covers the entire structure; edit its
+   charge to set the reference charge.
 7. Capture the complete valid form with **Run stages one at a time** enabled
    and **Max CP2K attempts per stage: 1**. The serial option is supported by the canonical workflow. The unchecked/default mode retains
    concurrent behavior for existing callers; the local campaign uses serial ON.
