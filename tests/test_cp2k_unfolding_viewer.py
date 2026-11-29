@@ -82,13 +82,16 @@ def test_standalone_unfolding_viewer(
                 line for line in cell["source"] if not line.lstrip().startswith("%")
             )
             exec(compile(source, str(path), "exec"), namespace)
+
         class DownloadLinks(HTMLParser):
             def handle_starttag(self, tag, attrs):
                 if tag == "a":
                     attributes = dict(attrs)
                     prefix, payload = attributes["href"].split(",", 1)
                     assert prefix == "data:application/octet-stream;base64"
-                    files[attributes["download"]] = base64.b64decode(payload, validate=True)
+                    files[attributes["download"]] = base64.b64decode(
+                        payload, validate=True
+                    )
 
         files = {}
         assert not namespace["archive_links"].value
