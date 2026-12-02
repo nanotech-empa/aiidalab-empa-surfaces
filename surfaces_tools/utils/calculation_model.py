@@ -72,6 +72,8 @@ def neb_status_for_view(workchain):
     if "output_parameters" in workchain.outputs:
         status = workchain.outputs.output_parameters.get_dict()
         if status.get("neb_status_version") == 1:
+            if "barrier_status" in workchain.outputs:
+                status["barrier_status"] = workchain.outputs.barrier_status.get_dict()
             return status
     calculations = []
     for node in workchain.called_descendants:
@@ -119,8 +121,23 @@ def neb_status_html(status):
     )
     if status["exceeded_walltime"] and reason != "walltime":
         headline += " · Walltime reached"
+    policy = status.get("barrier_status", {})
+    notice = ""
+    if policy.get("barrier_converged"):
+        forward, reverse = policy["ranges_ev"]
+        notice = (
+            f"<p><b>Workflow converged by barrier stability</b> · {policy['restarts_used']} automatic restart(s). "
+            f"Forward range {forward:.4g} eV, reverse range {reverse:.4g} eV, "
+            f"threshold {policy['threshold_ev']:.4g} eV.</p>"
+        )
+        if any(
+            not c["passed"]
+            for c in status.get("last_band_convergence", [])
+            if c["quantity"] in {"MAX FORCE", "RMS FORCE"}
+        ):
+            notice += "<p><b>Warning: CP2K NEB forces did not converge.</b></p>"
     return (
-        f"<p><b>NEB result status:</b> {html.escape(headline)}<br>"
+        notice + f"<p><b>NEB result status:</b> {html.escape(headline)}<br>"
         f"Band: {verdict(status['band_converged'])} · "
         f"Recorded SCF calls: {verdict(status['electronic_converged'])}</p>"
         "<small>Plots show accepted band steps.</small>"
