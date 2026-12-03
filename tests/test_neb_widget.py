@@ -454,3 +454,13 @@ def test_the_setup_survives_a_rebuild(state_harness):
     assert second.n_replica.value == 9
     assert second.k_spring.value == "0.07"
     assert second.optimize_endpoints.value
+
+
+def test_barrier_controls_roundtrip():
+    first = inputs.NebWidget()
+    first.max_automatic_restarts.value = 1
+    first.barrier_threshold_ev.value = "0.05"
+    restored = inputs.NebWidget()
+    restored.neb_state = first.neb_state
+    assert restored.max_automatic_restarts.value == 1
+    assert restored.barrier_threshold_ev.value == "0.05"

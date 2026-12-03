@@ -647,6 +647,18 @@ class NebWidget(ipw.VBox):
             layout=SETTING_LAYOUT,
         )
 
+        self.max_automatic_restarts = ipw.IntText(
+            description="Max automatic restarts",
+            value=0,
+            style=SETTING_STYLE,
+            layout=SETTING_LAYOUT,
+        )
+        self.barrier_threshold_ev = ipw.Text(
+            description="Barrier threshold (eV)",
+            placeholder="Required for automatic restarts",
+            style=SETTING_STYLE,
+            layout=SETTING_LAYOUT,
+        )
         self.replica_rows = []
         self._updating_from_state = False
         # How many replicas a restart brings with it, cached so the floor below
@@ -688,6 +700,8 @@ class NebWidget(ipw.VBox):
             self.band_type,
             self.k_spring,
             self.nsteps_it,
+            self.max_automatic_restarts,
+            self.barrier_threshold_ev,
         ):
             widget.observe(self._sync_state, "value")
 
@@ -711,6 +725,8 @@ class NebWidget(ipw.VBox):
                                 self.band_type,
                                 self.k_spring,
                                 self.nsteps_it,
+                                self.max_automatic_restarts,
+                                self.barrier_threshold_ev,
                                 self.n_replica_per_group,
                             ]
                         ),
@@ -1034,6 +1050,18 @@ class NebWidget(ipw.VBox):
                 "Raise it."
             )
 
+        budget = self.max_automatic_restarts.value
+        if budget < 0:
+            raise ValueError("Max automatic restarts must be nonnegative.")
+        if budget:
+            try:
+                threshold = float(self.barrier_threshold_ev.value)
+            except ValueError:
+                threshold = np.nan
+            if not np.isfinite(threshold) or threshold <= 0:
+                raise ValueError("Enter a positive finite barrier threshold in eV.")
+            the_dict["max_automatic_restarts"] = budget
+            the_dict["barrier_threshold_ev"] = threshold
         the_dict["initial_uuid"] = nodes[0].uuid
         the_dict["neb_params"] = {
             "align_frames": cp2k_bool(self.align_frames.value),
@@ -1108,6 +1136,8 @@ class NebWidget(ipw.VBox):
         "band_type",
         "k_spring",
         "nsteps_it",
+        "max_automatic_restarts",
+        "barrier_threshold_ev",
     )
 
     def _current_state(self):
